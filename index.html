@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ضيوفي - نظام إدارة الدعوات والمناسبات المتكامل</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Custom Style -->
+  <link rel="stylesheet" href="style.css">
+  
+  <!-- JavaScript Libraries via CDN -->
+  <!-- QRCode.js for generating QR codes -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- html5-qrcode for camera scanning -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- JSZip for bulk download ZIP -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- jsPDF & html2canvas for PDF generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+<body>
+
+  <!-- ==================== LOGIN SCREEN ==================== -->
+  <div id="login-screen" class="login-wrapper">
+    <div class="login-card">
+      <div class="login-logo-container">
+        <i data-lucide="qr-code" class="login-logo-icon"></i>
+        <h1 class="login-logo-text">ضيوفي</h1>
+        <p class="login-tagline">نظام إدارة الدعوات والحضور المتكامل</p>
+      </div>
+
+      <!-- Expiry/Inactive Alert Box -->
+      <div id="login-error-alert" class="login-alert hidden"></div>
+
+      <form id="login-form" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label for="login-username">اسم المستخدم</label>
+          <div class="input-icon-wrapper">
+            <i data-lucide="user"></i>
+            <input type="text" id="login-username" required placeholder="أدخل اسم المستخدم" autocomplete="username">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="login-password">كلمة المرور</label>
+          <div class="input-icon-wrapper">
+            <i data-lucide="lock"></i>
+            <input type="password" id="login-password" required placeholder="أدخل كلمة المرور" autocomplete="current-password">
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary w-full mt-4" id="btn-login-submit">
+          <i data-lucide="log-in"></i> تسجيل الدخول
+        </button>
+      </form>
+
+      <div class="login-footer">
+        <a href="https://telegram.me/moon_light_m14" target="_blank" class="btn btn-outline w-full admin-contact-btn">
+          <i data-lucide="send"></i>
+          <span>التواصل مع الأدمن للحصول على اسم مستخدم وكلمة مرور</span>
+        </a>
+        <div style="text-align: center; margin-top: 1.25rem; font-size: 0.8rem; color: var(--text-muted); border-top: 1px solid rgba(255,255,255,0.05); padding-top: 1rem;">
+          صنع بواسطة <span style="color: var(--primary); font-weight: 700;">معاً نبحر في عالم التصميم</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ==================== MAIN APPLICATION SCREEN ==================== -->
+  <div id="app-screen" class="app-layout hidden">
+    <!-- Sidebar / Navigation -->
+    <aside class="sidebar">
+      <div class="logo-container">
+        <i data-lucide="qr-code" class="logo-icon"></i>
+        <span class="logo-text">ضيوفي</span>
+      </div>
+      
+      <nav class="nav-menu">
+        <a href="#dashboard" class="nav-link active" onclick="switchTab('dashboard')">
+          <i data-lucide="layout-dashboard"></i>
+          <span>لوحة التحكم</span>
+        </a>
+        <a href="#guests" class="nav-link" onclick="switchTab('guests')">
+          <i data-lucide="users"></i>
+          <span>المدعوون</span>
+        </a>
+        <a href="#designer" class="nav-link" onclick="switchTab('designer')">
+          <i data-lucide="palette"></i>
+          <span>تصميم بطاقة الدعوة</span>
+        </a>
+        <a href="#scanner" class="nav-link" onclick="switchTab('scanner')">
+          <i data-lucide="qr-code"></i>
+          <span>تسجيل الحضور (الباركود)</span>
+        </a>
+        <a href="#settings" class="nav-link" onclick="switchTab('settings')">
+          <i data-lucide="settings"></i>
+          <span>الإعدادات والرسائل</span>
+        </a>
+        <!-- Admin-only Tab Link -->
+        <a href="#admin" class="nav-link hidden" id="nav-admin-link" onclick="switchTab('admin')">
+          <i data-lucide="shield-check"></i>
+          <span>إدارة المستخدمين</span>
+        </a>
+      </nav>
+
+      <!-- Sidebar footer / Profile -->
+      <div class="sidebar-profile">
+        <div class="profile-info">
+          <span class="profile-name" id="current-user-full-name">المستخدم</span>
+          <span class="profile-role" id="current-user-role-badge">تحميل...</span>
+        </div>
+        <button class="action-icon-btn logout-btn" onclick="handleLogout()" title="تسجيل الخروج">
+          <i data-lucide="log-out"></i>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Wrapper -->
+    <main class="main-content">
+      <header class="top-header">
+        <div class="header-title-wrapper">
+          <h1 id="page-title">لوحة التحكم</h1>
+          <p class="event-display-name" id="current-event-name">تحميل اسم المناسبة...</p>
+        </div>
+        <div class="header-actions" style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+          <div class="event-selector-wrapper" style="display: flex; align-items: center; gap: 0.5rem;">
+            <label for="active-event-select" style="font-size: 0.85rem; font-weight: 700; color: var(--primary); white-space: nowrap;">المناسبة:</label>
+            <select id="active-event-select" onchange="handleEventSwitch(this.value)" style="min-width: 160px; padding: 0.4rem 1rem 0.4rem 0.5rem; font-size: 0.85rem; border-radius: 8px; background-color: rgba(15, 23, 42, 0.8);">
+              <!-- Options populated dynamically -->
+            </select>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="openCreateEventModal()">
+            <i data-lucide="plus"></i> مناسبة جديدة
+          </button>
+          <button class="btn btn-secondary btn-sm" onclick="switchTab('scanner')">
+            <i data-lucide="camera"></i> مسح سريع
+          </button>
+        </div>
+      </header>
+
+      <div class="content-container">
+        
+        <!-- ==================== DASHBOARD TAB ==================== -->
+        <section id="tab-dashboard" class="tab-content active">
+          <!-- Capacity & Usage Alert -->
+          <div class="card mb-4" id="usage-alert-card" style="background: rgba(212, 175, 55, 0.03); border: 1px solid rgba(212, 175, 55, 0.15);">
+            <div class="card-body" style="padding: 1rem 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+              <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <i data-lucide="bar-chart-3" style="color: var(--primary); width: 1.5rem; height: 1.5rem;"></i>
+                <div>
+                  <span style="font-weight: 700; font-size: 0.95rem;">استهلاك سعة باركودات المدعوين:</span>
+                  <span id="usage-summary-text" style="margin-right: 0.5rem; font-weight: 700; color: var(--primary);">0 / 0 باركود</span>
+                  <div id="subscription-end-display" style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">جاري تحميل تاريخ انتهاء الاشتراك...</div>
+                </div>
+              </div>
+              <div style="flex-grow: 1; max-width: 300px; min-width: 150px;">
+                <div class="progress-bar-container" style="height: 10px; background: rgba(255,255,255,0.05); border-radius: 5px;">
+                  <div id="usage-progress-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, var(--primary) 0%, var(--accent) 100%); border-radius: 5px; transition: width 0.4s;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+
+          <!-- Attendance & Entry stats tables -->
+          <div class="dashboard-details-grid" style="display: grid; grid-template-columns: 1fr; gap: 1.5rem; max-width: 800px; margin: 0 auto;">
+            
+            <!-- RSVP Stats Table Card -->
+            <div class="card">
+              <div class="card-header">
+                <h2>جدول إحصائيات تأكيد الحضور (RSVP)</h2>
+              </div>
+              <div class="card-body">
+                <table class="table" style="width: 100%; border-collapse: collapse; text-align: right;">
+                  <thead>
+                    <tr style="border-bottom: 2px solid var(--border-color);">
+                      <th style="padding: 0.75rem 0.5rem;">الحالة</th>
+                      <th style="padding: 0.75rem 0.5rem; text-align: center;">العدد</th>
+                      <th style="padding: 0.75rem 0.5rem; text-align: center;">النسبة</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr style="border-bottom: 1px solid var(--border-color);">
+                      <td style="padding: 0.75rem 0.5rem; font-weight: 700; color: #22c55e;">حاضر (سأحضر)</td>
+                      <td style="padding: 0.75rem 0.5rem; text-align: center;" id="tbl-rsvp-attending">0</td>
+                      <td style="padding: 0.75rem 0.5rem; text-align: center;" id="tbl-rsvp-attending-pct">0%</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid var(--border-color);">
+                      <td style="padding: 0.75rem 0.5rem; font-weight: 700; color: #ef4444;">معتذر (لن أحضر)</td>
+                      <td style="padding: 0.75rem 0.5rem; text-align: center;" id="tbl-rsvp-declined">0</td>
+                      <td style="padding: 0.75rem 0.5rem; text-align: center;" id="tbl-rsvp-declined-pct">0%</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid var(--border-color);">
+                      <td style="padding: 0.75rem 0.5rem; font-weight: 700; color: #eab308;">بانتظار الرد</td>
+                      <td style="padding: 0.75rem 0.5rem; text-align: center;" id="tbl-rsvp-pending">0</td>
+                      <td style="padding: 0.75rem 0.5rem; text-align: center;" id="tbl-rsvp-pending-pct">0%</td>
+                    </tr>
+                    <tr style="background: rgba(255,255,255,0.02);">
+                      <td style="padding: 0.75rem 0.5rem; font-weight: 700;">إجمالي المدعوين</td>
+                      <td style="padding: 0.75rem 0.5rem; text-align: center; font-weight: 700;" id="tbl-rsvp-total">0</td>
+                      <td style="padding: 0.75rem 0.5rem; text-align: center; font-weight: 700;">100%</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Actual Entry Stats Table Card -->
+            <div class="card">
+              <div class="card-header">
+                <h2>جدول إحصائيات الدخول الفعلي للمناسبة</h2>
+              </div>
+              <div class="card-body">
+                <table class="table" style="width: 100%; border-collapse: collapse; text-align: right;">
+                  <thead>
+                    <tr style="border-bottom: 2px solid var(--border-color);">
+                      <th style="padding: 0.75rem 0.5rem;">حالة الحضور الفعلي</th>
+                      <th style="padding: 0.75rem 0.5rem; text-align: center;">العدد</th>
+                      <th style="padding: 0.75rem 0.5rem; text-align: center;">النسبة</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr style="border-bottom: 1px solid var(--border-color);">
+                      <td style="padding: 0.75rem 0.5rem; font-weight: 700; color: var(--primary);">تم الدخول (حضروا)</td>
+                      <td style="padding: 0.75rem 0.5rem; text-align: center;" id="tbl-entry-checkedin">0</td>
+                      <td style="padding: 0.75rem 0.5rem; text-align: center;" id="tbl-entry-checkedin-pct">0%</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid var(--border-color);">
+                      <td style="padding: 0.75rem 0.5rem; font-weight: 700; color: var(--text-muted);">لم يحضروا بعد</td>
+                      <td style="padding: 0.75rem 0.5rem; text-align: center;" id="tbl-entry-remaining">0</td>
+                      <td style="padding: 0.75rem 0.5rem; text-align: center;" id="tbl-entry-remaining-pct">0%</td>
+                    </tr>
+                    <tr style="background: rgba(255,255,255,0.02);">
+                      <td style="padding: 0.75rem 0.5rem; font-weight: 700;">إجمالي المدعوين</td>
+                      <td style="padding: 0.75rem 0.5rem; text-align: center; font-weight: 700;" id="tbl-entry-total">0</td>
+                      <td style="padding: 0.75rem 0.5rem; text-align: center; font-weight: 700;">100%</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- ==================== GUESTS TAB ==================== -->
+        <section id="tab-guests" class="tab-content">
+          <!-- Guest Adding Section -->
+          <div class="guest-actions-grid">
+            <!-- Add Guest Form -->
+            <div class="card">
+              <div class="card-header">
+                <h2>إضافة ضيف</h2>
+              </div>
+              <div class="card-body">
+                <form id="add-guest-form" onsubmit="addGuest(event)">
+                  <div class="form-group">
+                    <label for="add-guest-name">اسم الضيف (مطلوب)</label>
+                    <input type="text" id="add-guest-name" placeholder="اسم الضيف الثلاثي" required autocomplete="off">
+                  </div>
+                  <div class="form-group">
+                    <label for="add-guest-phone">رقم الهاتف (اختياري)</label>
+                    <input type="tel" id="add-guest-phone" placeholder="9665xxxxxxxx" autocomplete="off">
+                  </div>
+                  <div class="form-group">
+                    <label for="add-guest-scans">عدد مسحات الباركود المسموحة (اختياري):</label>
+                    <input type="number" id="add-guest-scans" min="1" placeholder="تلقائياً: 1 أو الافتراضي للمناسبة" autocomplete="off">
+                  </div>
+                  <button type="submit" class="btn btn-primary w-full">
+                    <i data-lucide="plus"></i> إضافة ضيف
+                  </button>
+                </form>
+              </div>
+            </div>
+
+            <!-- Bulk Import Form -->
+            <div class="card">
+              <div class="card-header">
+                <h2>إضافة مجموعة مدعوين (دفعة واحدة)</h2>
+              </div>
+              <div class="card-body">
+                <form id="bulk-guest-form" onsubmit="addBulkGuests(event)">
+                  <div class="form-group">
+                    <label for="bulk-names">قائمة الأسماء (اسم واحد في كل سطر)</label>
+                    <textarea id="bulk-names" rows="4" placeholder="أدخل الأسماء، اسم في كل سطر.
+أو بصيغة: الاسم, الهاتف (مثال: محمد أحمد, 966512345678)"></textarea>
+                  </div>
+                  <div class="form-group">
+                    <label for="bulk-scans">عدد مسحات الباركود المسموحة لهذه القائمة (اختياري):</label>
+                    <input type="number" id="bulk-scans" min="1" placeholder="تلقائياً: الحد الافتراضي للمناسبة" autocomplete="off">
+                  </div>
+                  <button type="submit" class="btn btn-secondary w-full">
+                    <i data-lucide="file-text"></i> إضافة القائمة
+                  </button>
+                </form>
+              </div>
+            </div>
+
+            <!-- Generate Numbered Cards Form -->
+            <div class="card">
+              <div class="card-header">
+                <h2>توليد بطاقات مرقمة تلقائياً</h2>
+              </div>
+              <div class="card-body">
+                <form id="generate-numbered-form" onsubmit="generateNumberedGuests(event)">
+                  <div class="form-group">
+                    <label for="generate-numbered-count">عدد الأرقام المطلوبة (كبديل للأسماء):</label>
+                    <input type="number" id="generate-numbered-count" min="1" required placeholder="مثال: 50" autocomplete="off">
+                    <p class="form-help-text">
+                      سيتم إنشاء باركودات تلقائياً، كل باركود برقم مخصص متتالي. يبدأ التسلسل تلقائياً من الرقم التالي لآخر رقم مسجل.
+                    </p>
+                  </div>
+                  <div class="form-group">
+                    <label for="generate-numbered-scans">عدد مسحات الباركود المسموحة لهذه البطاقات (اختياري):</label>
+                    <input type="number" id="generate-numbered-scans" min="1" placeholder="تلقائياً: الحد الافتراضي للمناسبة" autocomplete="off">
+                  </div>
+                  <button type="submit" class="btn btn-accent w-full">
+                    <i data-lucide="binary"></i> توليد بطاقات مرقمة
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <!-- Filter & Search Controls -->
+          <div class="search-filter-bar card">
+            <div class="search-input-wrapper">
+              <i data-lucide="search"></i>
+              <input type="text" id="search-guests" placeholder="ابحث باسم الضيف أو رقم هاتفه..." oninput="filterGuests()">
+            </div>
+            <div class="filter-buttons">
+              <button class="filter-btn active" data-filter="all" onclick="setGuestFilter(this, 'all')">الكل</button>
+              <button class="filter-btn" data-filter="pending" onclick="setGuestFilter(this, 'pending')">بانتظار الرد</button>
+              <button class="filter-btn text-success" data-filter="attending" onclick="setGuestFilter(this, 'attending')">سأحضر</button>
+              <button class="filter-btn text-danger" data-filter="non-attending" onclick="setGuestFilter(this, 'non-attending')">لن أحضر</button>
+              <button class="filter-btn text-accent" data-filter="checked-in" onclick="setGuestFilter(this, 'checked-in')">تم الدخول</button>
+            </div>
+          </div>
+
+          <!-- Guests Table -->
+          <div class="card table-card">
+            <div class="table-header-toolbar">
+              <span class="table-count" id="filtered-count">يتم التحميل...</span>
+              <div class="table-actions" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <button class="btn btn-accent btn-sm" onclick="openBulkDownloadModal('card')">
+                  <i data-lucide="file-archive"></i> تحميل البطاقات كاملة (ZIP) 🎴
+                </button>
+                <button class="btn btn-secondary btn-sm" onclick="openBulkDownloadModal('qr_only')" style="background-color: rgba(168, 85, 247, 0.1); color: var(--accent); border-color: rgba(168, 85, 247, 0.2);">
+                  <i data-lucide="qr-code"></i> تحميل الباركودات فقط (ZIP) 🔐
+                </button>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="guests-table">
+                <thead>
+                  <tr>
+                    <th>اسم الضيف</th>
+                    <th>رقم الهاتف</th>
+                    <th>حالة الـ RSVP</th>
+                    <th>الدخول الفعلي</th>
+                    <th>رابط الدعوة</th>
+                    <th>خيارات وإرسال</th>
+                  </tr>
+                </thead>
+                <tbody id="guests-table-body">
+                  <tr>
+                    <td colspan="6" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+                      جاري تحميل قائمة الضيوف...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== CARD DESIGNER TAB ==================== -->
+        <section id="tab-designer" class="tab-content">
+          <div class="designer-layout">
+            <!-- Controls Panel -->
+            <div class="designer-controls card">
+              <div class="card-header">
+                <h2>لوحة إعدادات تصميم البطاقة</h2>
+              </div>
+              <div class="card-body">
+                <!-- Upload Template Form -->
+                <div class="form-group border-bottom pb-4">
+                  <label for="template-upload-input" class="file-upload-label">
+                    <i data-lucide="upload-cloud"></i>
+                    <span>اختر صورة كقالب للبطاقة (PNG, JPG)</span>
+                    <input type="file" id="template-upload-input" accept="image/*" onchange="uploadCardTemplate(this)">
+                  </label>
+                  <div id="template-upload-status" class="mt-2 text-sm text-center"></div>
+                </div>
+
+                <!-- Drag/Position Controls -->
+                <div class="controls-section mt-4">
+                  <h3>تحديد موضع اسم الضيف</h3>
+                  
+                  <div class="form-group" style="display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem; margin-bottom: 1rem;">
+                    <input type="checkbox" id="config-show-name" checked onchange="updateCardConfig()" style="width: auto; accent-color: var(--primary); transform: scale(1.2);">
+                    <label for="config-show-name" style="margin-bottom: 0; cursor: pointer;">عرض اسم الضيف على البطاقة</label>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="config-name-x">الموقع الأفقي (X): <span id="val-name-x">0</span></label>
+                    <input type="range" id="config-name-x" min="0" max="1000" value="250" oninput="updateCardConfig()">
+                  </div>
+                  
+                  <div class="form-group">
+                    <label for="config-name-y">الموقع الرأسي (Y): <span id="val-name-y">0</span></label>
+                    <input type="range" id="config-name-y" min="0" max="1500" value="350" oninput="updateCardConfig()">
+                  </div>
+
+                  <div class="form-group">
+                    <label for="config-name-size">حجم الخط: <span id="val-name-size">28</span>px</label>
+                    <input type="range" id="config-name-size" min="10" max="80" value="28" oninput="updateCardConfig()">
+                  </div>
+
+                  <div class="form-group">
+                    <label for="config-name-color">لون الخط:</label>
+                    <div class="color-picker-wrapper">
+                      <input type="color" id="config-name-color" value="#d4af37" onchange="updateCardConfig()">
+                      <input type="text" id="config-name-color-hex" value="#d4af37" oninput="updateColorHex(this.value)">
+                    </div>
+                  </div>
+                </div>
+
+                <div class="controls-section border-top pt-4 mt-4">
+                  <h3>تحديد موضع رمز QR Code</h3>
+                  
+                  <div class="form-group">
+                    <label for="config-qr-x">الموقع الأفقي (X): <span id="val-qr-x">0</span></label>
+                    <input type="range" id="config-qr-x" min="0" max="1000" value="225" oninput="updateCardConfig()">
+                  </div>
+                  
+                  <div class="form-group">
+                    <label for="config-qr-y">الموقع الرأسي (Y): <span id="val-qr-y">0</span></label>
+                    <input type="range" id="config-qr-y" min="0" max="1500" value="480" oninput="updateCardConfig()">
+                  </div>
+
+                  <div class="form-group">
+                    <label for="config-qr-size">حجم الرمز: <span id="val-qr-size">150</span>px</label>
+                    <input type="range" id="config-qr-size" min="50" max="400" value="150" oninput="updateCardConfig()">
+                  </div>
+
+                  <div class="form-group">
+                    <label for="config-qr-fg-color">لون رمز QR (النقاط):</label>
+                    <div class="color-picker-wrapper">
+                      <input type="color" id="config-qr-fg-color" value="#000000" onchange="updateCardConfig()">
+                      <input type="text" id="config-qr-fg-color-hex" value="#000000" oninput="updateQrFgHex(this.value)">
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="config-qr-bg-type">خلفية رمز QR:</label>
+                    <select id="config-qr-bg-type" onchange="toggleQrBgType(); updateCardConfig();">
+                      <option value="white">أبيض</option>
+                      <option value="transparent">شفاف (PNG)</option>
+                      <option value="custom">لون مخصص</option>
+                    </select>
+                  </div>
+
+                  <div class="form-group hidden" id="qr-bg-color-picker-wrapper" style="margin-top: 0.75rem;">
+                    <label for="config-qr-bg-color">لون خلفية QR المخصص:</label>
+                    <div class="color-picker-wrapper">
+                      <input type="color" id="config-qr-bg-color" value="#ffffff" onchange="updateCardConfig()">
+                      <input type="text" id="config-qr-bg-color-hex" value="#ffffff" oninput="updateQrBgHex(this.value)">
+                    </div>
+                  </div>
+                </div>
+
+                <button class="btn btn-primary w-full mt-4" onclick="saveCardConfiguration()">
+                  <i data-lucide="save"></i> حفظ إعدادات التصميم والتطبيق
+                </button>
+              </div>
+            </div>
+
+            <!-- Preview Canvas Panel -->
+            <div class="designer-preview-wrapper">
+              <div class="card">
+                <div class="card-header">
+                  <h2>معاينة حية للبطاقة</h2>
+                </div>
+                <div class="card-body canvas-container">
+                  <canvas id="card-designer-canvas" width="600" height="800"></canvas>
+                  <div class="placeholder-overlay" id="canvas-placeholder">
+                    <i data-lucide="image" size="48"></i>
+                    <p>الرجاء رفع قالب بطاقة دعوة لعرض المعاينة والتحكم بها</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SCANNER TAB ==================== -->
+        <section id="tab-scanner" class="tab-content">
+          <div class="scanner-layout">
+            <!-- Camera Feed Panel -->
+            <div class="card scanner-feed-card">
+              <div class="card-header">
+                <h2>مسح رمز QR الحضور</h2>
+              </div>
+              <div class="card-body">
+                <div class="form-group">
+                  <label for="camera-select">اختر الكاميرا:</label>
+                  <select id="camera-select" class="form-control" onchange="startScanner()"></select>
+                </div>
+                
+                <div class="scanner-viewport-wrapper">
+                  <div id="qr-reader"></div>
+                </div>
+
+                <div class="scanner-controls-buttons mt-4">
+                  <button class="btn btn-primary" onclick="startScanner()">تشغيل الكاميرا</button>
+                  <button class="btn btn-secondary" onclick="stopScanner()">إيقاف الكاميرا</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Result & Manual Check-in Panel -->
+            <div class="card scanner-details-card">
+              <div class="card-header">
+                <h2>التحقق اليدوي وحالة المسح</h2>
+              </div>
+              <div class="card-body">
+                <!-- Manual input form -->
+                <form id="manual-checkin-form" onsubmit="manualCheckin(event)" class="border-bottom pb-4 mb-4">
+                  <div class="form-group">
+                    <label for="manual-guest-id">إدخال رمز الضيف يدوياً:</label>
+                    <div class="input-group">
+                      <input type="text" id="manual-guest-id" placeholder="رمز الضيف (مثال: A7B2DF)" required autocomplete="off">
+                      <button type="submit" class="btn btn-primary">تأكيد الدخول</button>
+                    </div>
+                  </div>
+                </form>
+
+                <!-- Scan Results Display -->
+                <div id="scan-result-display" class="scan-result-box idle">
+                  <div class="status-icon-circle">
+                    <i data-lucide="scan"></i>
+                  </div>
+                  <h3 class="status-title">بانتظار مسح كود QR أو إدخال الرمز</h3>
+                  <p class="status-message">سيتم عرض معلومات الضيف وحالته هنا فور المسح.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SETTINGS TAB ==================== -->
+        <section id="tab-settings" class="tab-content">
+          <div class="card">
+            <div class="card-header">
+              <h2>إعدادات المناسبة ورسائل واتساب</h2>
+            </div>
+            <div class="card-body">
+              <form id="settings-form" onsubmit="saveSettings(event)">
+                <div class="form-group">
+                  <label for="settings-event-name">اسم المناسبة / الفعالية:</label>
+                  <input type="text" id="settings-event-name" required placeholder="مثال: حفل زفاف خالد وسارة">
+                </div>
+
+                <div class="form-group">
+                  <label for="settings-location-url">رابط موقع المناسبة (Google Maps):</label>
+                  <input type="text" id="settings-location-url" placeholder="https://maps.app.goo.gl/...">
+                </div>
+
+                <div class="form-group">
+                  <label for="settings-rsvp-deadline">آخر موعد لتأكيد الحضور (تاريخ ووقت):</label>
+                  <input type="datetime-local" id="settings-rsvp-deadline">
+                  <p class="form-help-text">بعد هذا التاريخ، لن يتمكن الضيوف من الرد أو تعديل ردودهم.</p>
+                </div>
+
+                <div class="form-group" style="display: flex; align-items: center; gap: 0.5rem; margin-top: -0.5rem; margin-bottom: 1.25rem;">
+                  <input type="checkbox" id="settings-show-deadline" style="width: auto; cursor: pointer; accent-color: var(--primary);">
+                  <label for="settings-show-deadline" style="margin-bottom: 0; cursor: pointer; font-size: 0.85rem;">إظهار تاريخ ووقت انتهاء الردود للضيف في صفحة الـ RSVP</label>
+                </div>
+
+                <div class="form-row" style="display: grid; grid-template-columns: 1fr 2fr; gap: 1rem; margin-bottom: 1.25rem;">
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label for="settings-deadline-calendar">نوع التقويم للضيف:</label>
+                    <select id="settings-deadline-calendar">
+                      <option value="gregorian">ميلادي فقط</option>
+                      <option value="hijri">هجري فقط</option>
+                      <option value="both">ميلادي وهجري معاً</option>
+                    </select>
+                  </div>
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label for="settings-deadline-label">عبارة تنبيه المهلة المعروضة للضيف:</label>
+                    <input type="text" id="settings-deadline-label" placeholder="مثال: آخر موعد لتأكيد الحضور هو:">
+                  </div>
+                </div>
+
+                <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label for="settings-attending-msg">عبارة تأكيد الحضور (سأحضر):</label>
+                    <input type="text" id="settings-attending-msg" placeholder="مثال: شكرًا لتأكيد حضورك، نسعد بلقائك! ✨">
+                  </div>
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label for="settings-non-attending-msg">عبارة الاعتذار (لن أحضر):</label>
+                    <input type="text" id="settings-non-attending-msg" placeholder="مثال: نشكر لك ردك، ونأسف لعدم تمكنك من الحضور.">
+                  </div>
+                </div>
+                <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label for="settings-default-scans">الحد الافتراضي لمسحات الباركود (للمدعو الجديد):</label>
+                    <input type="number" id="settings-default-scans" min="1" placeholder="مثال: 1">
+                  </div>
+                  <div class="form-group" style="margin-bottom: 0; display: flex; align-items: flex-end;">
+                    <button type="button" class="btn btn-secondary w-full" onclick="applyDefaultScansToAll()" style="font-size: 0.85rem; height: 42px;">
+                      <i data-lucide="refresh-cw"></i> تطبيق هذا الحد على الجميع الآن 🔄
+                     </button>
+                   </div>
+                </div>
+                <div class="form-group" style="margin-bottom: 1.25rem;">
+                  <label for="settings-scans-exceeded-msg">عبارة تخطي حد مسح الباركود المسموح للضيف:</label>
+                  <input type="text" id="settings-scans-exceeded-msg" placeholder="مثال: عذراً، تم استخدام ومسح هذا الباركود مسبقاً الحد الأقصى من المرات المسموح بها ({limit} من المرات).">
+                </div>
+                <div class="form-group">
+                  <label for="settings-whatsapp-template">قالب رسالة واتساب:</label>
+                  <textarea id="settings-whatsapp-template" rows="8" placeholder="أدخل نص الرسالة هنا"></textarea>
+                  <p class="form-help-text">
+                    يمكنك استخدام المتغيرات التالية وسيتم استبدالها تلقائياً لكل ضيف: <br>
+                    <code>{name}</code> : اسم الضيف &nbsp;&nbsp;|&nbsp;&nbsp; 
+                    <code>{link}</code> : رابط الدعوة الفردي الخاص بالـ RSVP &nbsp;&nbsp;|&nbsp;&nbsp; 
+                    <code>{event_name}</code> : اسم المناسبة
+                  </p>
+                </div>
+
+                <button type="submit" class="btn btn-primary">حفظ الإعدادات</button>
+              </form>
+            </div>
+          </div>
+
+        </section>
+
+        <!-- ==================== ADMIN TAB (Admin Only) ==================== -->
+        <section id="tab-admin" class="tab-content">
+          <!-- User Stats Cards Grid -->
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-icon" style="background: rgba(59, 130, 246, 0.1); color: #3b82f6;">
+                <i data-lucide="users-2"></i>
+              </div>
+              <div class="stat-info">
+                <span class="stat-label">إجمالي المستخدمين</span>
+                <span class="stat-value" id="admin-stat-total-users">0</span>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background: rgba(34, 197, 94, 0.1); color: #22c55e;">
+                <i data-lucide="shield"></i>
+              </div>
+              <div class="stat-info">
+                <span class="stat-label">المستخدمين النشطين</span>
+                <span class="stat-value" id="admin-stat-active-users">0</span>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background: rgba(239, 68, 68, 0.1); color: #ef4444;">
+                <i data-lucide="user-minus"></i>
+              </div>
+              <div class="stat-info">
+                <span class="stat-label">الاشتراكات المنتهية</span>
+                <span class="stat-value" id="admin-stat-expired-users">0</span>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background: rgba(234, 179, 8, 0.1); color: #eab308;">
+                <i data-lucide="alert-circle"></i>
+              </div>
+              <div class="stat-info">
+                <span class="stat-label">اشتراكات تنتهي قريباً</span>
+                <span class="stat-value" id="admin-stat-soon-users">0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mb-4 d-flex justify-between align-center">
+            <button class="btn btn-primary" onclick="openCreateUserModal()">
+              <i data-lucide="user-plus"></i> إنشاء مستخدم جديد
+            </button>
+          </div>
+
+          <!-- Users List Table -->
+          <div class="card table-card">
+            <div class="table-header-toolbar">
+              <h2>إدارة حسابات المستخدمين والاشتراكات</h2>
+              <span class="table-count" id="admin-users-count">يتم تحميل الحسابات...</span>
+            </div>
+            <div class="table-responsive">
+              <table class="guests-table">
+                <thead>
+                  <tr>
+                    <th>الاسم</th>
+                    <th>اسم المستخدم</th>
+                    <th>تاريخ البداية</th>
+                    <th>تاريخ النهاية</th>
+                    <th>آخر دخول</th>
+                    <th>الحالة</th>
+                    <th>الإجراءات والتحكم</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-users-table-body">
+                  <tr>
+                    <td colspan="7" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+                      جاري تحميل بيانات الحسابات...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+
+  <!-- USER CREATION / EDITING MODAL -->
+  <div class="modal-overlay" id="user-modal">
+    <div class="modal-card" style="max-width: 600px;">
+      <div class="modal-header">
+        <h2 id="user-modal-title">إنشاء مستخدم جديد</h2>
+        <button class="modal-close-btn" onclick="closeUserModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="user-form" onsubmit="saveUser(event)">
+          <input type="hidden" id="form-user-id">
+          
+          <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+            <div class="form-group">
+              <label for="form-user-name">الاسم بالكامل (مطلوب)</label>
+              <input type="text" id="form-user-name" required placeholder="مثال: خالد الحربي">
+            </div>
+            <div class="form-group">
+              <label for="form-user-username">اسم المستخدم (مطلوب)</label>
+              <input type="text" id="form-user-username" required placeholder="اسم المستخدم بالإنجليزية">
+            </div>
+          </div>
+
+          <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+            <div class="form-group">
+              <label for="form-user-password">كلمة المرور (مطلوب)</label>
+              <input type="text" id="form-user-password" required placeholder="أدخل كلمة مرور قوية">
+            </div>
+            <div class="form-group">
+              <label for="form-user-email">البريد الإلكتروني (اختياري)</label>
+              <input type="email" id="form-user-email" placeholder="example@mail.com">
+            </div>
+          </div>
+
+          <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+            <div class="form-group">
+              <label for="form-user-phone">رقم الجوال (اختياري)</label>
+              <input type="tel" id="form-user-phone" placeholder="9665xxxxxxxx">
+            </div>
+            <div class="form-group">
+              <label for="form-user-telegram">حساب التليجرام (اختياري)</label>
+              <input type="text" id="form-user-telegram" placeholder="@username">
+            </div>
+          </div>
+
+          <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; align-items: flex-end;">
+            <div class="form-group">
+              <label for="form-user-sub-start">بداية الاشتراك</label>
+              <input type="date" id="form-user-sub-start" required>
+            </div>
+            <div class="form-group">
+              <label for="form-user-sub-end">نهاية الاشتراك</label>
+              <input type="date" id="form-user-sub-end" required>
+            </div>
+            <div class="form-group">
+              <label for="form-user-duration-select">تمديد سريع</label>
+              <select id="form-user-duration-select" onchange="adjustSubEndDate(this.value)">
+                <option value="">اختر مدة...</option>
+                <option value="1w">أسبوع واحد</option>
+                <option value="1m">شهر واحد</option>
+                <option value="3m">3 أشهر</option>
+                <option value="6m">6 أشهر</option>
+                <option value="1y">سنة كاملة</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 1rem; margin-top: 0.5rem;">
+            <div class="form-group">
+              <label for="form-user-status">حالة الحساب</label>
+              <select id="form-user-status">
+                <option value="active">نشط</option>
+                <option value="inactive">موقوف</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="form-user-limit">سعة الباركودات (QR)</label>
+              <input type="number" id="form-user-limit" required min="1" placeholder="مثال: 100">
+            </div>
+            <div class="form-group">
+              <label for="form-user-notes">ملاحظات إضافية</label>
+              <input type="text" id="form-user-notes" placeholder="ملاحظات حول المشترك...">
+            </div>
+          </div>
+          <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 0.75rem; margin-bottom: 0.5rem;">
+            <label class="radio-label" style="cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem;">
+              <input type="checkbox" id="form-user-allow-delete" checked style="width: auto; accent-color: var(--primary);">
+              <span style="font-size: 0.85rem;">السماح للمستخدم بحذف الضيوف 🗑️</span>
+            </label>
+            <label class="radio-label" style="cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem;">
+              <input type="checkbox" id="form-user-allow-edit" checked style="width: auto; accent-color: var(--primary);">
+              <span style="font-size: 0.85rem;">السماح للمستخدم بتعديل أسماء الضيوف ✏️</span>
+            </label>
+          </div>
+          <button type="submit" class="btn btn-primary w-full mt-4">
+            <i data-lucide="check"></i> حفظ بيانات الحساب
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- BULK DOWNLOAD MODAL -->
+  <div class="modal-overlay" id="bulk-download-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="bulk-modal-title">تنزيل الملفات المجمعة</h2>
+        <button class="modal-close-btn" onclick="closeBulkDownloadModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-4 text-muted" id="bulk-modal-desc">اختر صيغة الملفات لتوليد بطاقات الدعوة لكافة الضيوف وتحميلها دفعة واحدة في ملف مضغوط (ZIP).</p>
+
+        <div class="form-group" id="export-format-wrapper">
+          <label>صيغة التصدير:</label>
+          <div class="radio-group">
+            <label class="radio-label">
+              <input type="radio" name="export-format" value="image" checked>
+              <span>صور عالية الجودة (PNG)</span>
+            </label>
+            <label class="radio-label">
+              <input type="radio" name="export-format" value="pdf">
+              <span>ملفات PDF مخصصة للطباعة</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="bulk-progress-wrapper" class="progress-bar-wrapper hidden">
+          <div class="progress-bar-container">
+            <div id="bulk-progress-bar" class="progress-bar"></div>
+          </div>
+          <p id="bulk-progress-text" class="text-sm mt-2 text-center">جاري تحضير وتوليد البطاقات...</p>
+        </div>
+
+        <button class="btn btn-primary w-full mt-4" id="btn-start-bulk-download" onclick="startBulkExport()">
+          <i data-lucide="download-cloud"></i> بدء التوليد والتحميل
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT GUEST MODAL -->
+  <div class="modal-overlay" id="guest-edit-modal">
+    <div class="modal-card" style="max-width: 440px;">
+      <div class="modal-header">
+        <h2>تعديل بيانات الضيف</h2>
+        <button class="modal-close-btn" onclick="closeEditGuestModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="edit-guest-form" onsubmit="handleEditGuestSubmit(event)">
+          <input type="hidden" id="edit-guest-id">
+          <div class="form-group">
+            <label for="edit-guest-name">اسم الضيف:</label>
+            <input type="text" id="edit-guest-name" required placeholder="اسم الضيف الجديد">
+          </div>
+          <div class="form-group">
+            <label for="edit-guest-phone">رقم الهاتف:</label>
+            <input type="tel" id="edit-guest-phone" placeholder="9665xxxxxxxx">
+          </div>
+          <div class="form-group">
+            <label for="edit-guest-scans">عدد مسحات الباركود المسموحة:</label>
+            <input type="number" id="edit-guest-scans" min="1" required placeholder="مثال: 1">
+          </div>
+          <button type="submit" class="btn btn-primary w-full mt-4">
+            <i data-lucide="check"></i> حفظ التعديلات
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- CREATE EVENT MODAL -->
+  <div class="modal-overlay" id="event-create-modal">
+    <div class="modal-card" style="max-width: 440px;">
+      <div class="modal-header">
+        <h2>إنشاء مناسبة جديدة</h2>
+        <button class="modal-close-btn" onclick="closeCreateEventModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="create-event-form" onsubmit="handleCreateEventSubmit(event)">
+          <div class="form-group">
+            <label for="new-event-name">اسم المناسبة / الفعالية:</label>
+            <input type="text" id="new-event-name" required placeholder="مثال: حفل زفاف خالد وسارة...">
+          </div>
+          <button type="submit" class="btn btn-primary w-full mt-4">
+            <i data-lucide="check"></i> إنشاء المناسبة
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Offscreen QR generator container used for card drawing -->
+  <div id="hidden-qr-container" style="display:none; width: 256px; height: 256px;"></div>
+
+  <!-- Script initialization -->
+  <script src="app.js"></script>
+</body>
+</html>
